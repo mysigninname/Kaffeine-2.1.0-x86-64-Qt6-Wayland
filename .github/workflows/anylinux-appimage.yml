@@ -53,7 +53,8 @@ jobs:
             libkf6i18n-dev libkf6widgetsaddons-dev libkf6xmlgui-dev \
             libkf6coreaddons-dev libkf6windowsystem-dev libkf6kio-dev \
             libkf6solid-dev libkf6dbusaddons-dev \
-            libvulkan-dev libfreetype-dev libfontconfig1-dev curl
+            libvulkan-dev libfreetype-dev libfontconfig1-dev curl \
+            patchelf xvfb xauth qt6-wayland vlc-plugin-base vlc-plugin-video-output
 
       - name: Build and install Kaffeine
         run: |
@@ -83,9 +84,11 @@ jobs:
           export OUTNAME="Kaffeine-${VERSION}-$(uname -m).AppImage"
 
           mkdir -p "$OUTPATH"
-          ./quick-sharun "$PWD/stage/usr/bin/kaffeine"
-          mkdir -p "$APPDIR/usr/share"
-          cp -a "$PWD/stage/usr/share/." "$APPDIR/usr/share/"
+          mapfile -d '' vlc_plugins < <(find /usr/lib/x86_64-linux-gnu/vlc/plugins -type f -name '*.so' -print0)
+          test "${#vlc_plugins[@]}" -gt 0
+          ./quick-sharun "$PWD/stage/usr/bin/kaffeine" "${vlc_plugins[@]}"
+          cp -a "$PWD/stage/usr/share/." "$APPDIR/share/"
+          echo 'VLC_PLUGIN_PATH=${SHARUN_DIR}/lib/vlc/plugins' >> "$APPDIR/.env"
           ./quick-sharun --make-appimage
           test -s "$OUTPATH/$OUTNAME"
 
