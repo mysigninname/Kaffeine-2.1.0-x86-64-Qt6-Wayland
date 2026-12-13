@@ -1,0 +1,23 @@
+#!/bin/sh
+
+case ":${XDG_CURRENT_DESKTOP:-}:" in
+    *:KDE:*|*:plasma:*)
+        if [ -z "${QT_QPA_PLATFORMTHEME:-}" ]; then
+            export QT_QPA_PLATFORMTHEME=kde
+        fi
+
+        if [ -n "${APPIMAGE:-}" ] && [ -n "${HOST_HOME:-}" ] && [ "$HOME" != "$HOST_HOME" ]; then
+            host_config=${HOST_XDG_CONFIG_HOME:-"$HOST_HOME/.config"}
+            case ${XDG_CONFIG_HOME:-} in
+                /*) portable_config=$XDG_CONFIG_HOME ;;
+                *) portable_config=$HOME/.config ;;
+            esac
+            if [ "$host_config" != "$portable_config" ] && [ -f "$host_config/kdeglobals" ] &&
+               [ ! -e "$portable_config/kdeglobals" ] && [ ! -L "$portable_config/kdeglobals" ]; then
+                if ! mkdir -p "$portable_config" || ! cp -n "$host_config/kdeglobals" "$portable_config/kdeglobals"; then
+                    echo "Kaffeine: could not initialize portable KDE theme settings" >&2
+                fi
+            fi
+        fi
+        ;;
+esac

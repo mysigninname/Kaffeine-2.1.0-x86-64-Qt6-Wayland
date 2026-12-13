@@ -54,7 +54,8 @@ jobs:
             libkf6coreaddons-dev libkf6windowsystem-dev libkf6kio-dev \
             libkf6solid-dev libkf6dbusaddons-dev \
             libvulkan-dev libfreetype-dev libfontconfig1-dev curl \
-            patchelf xvfb xauth qt6-wayland vlc-plugin-base vlc-plugin-video-output
+            patchelf xvfb xauth weston qt6-wayland plasma-integration breeze \
+            vlc-plugin-base vlc-plugin-video-output
 
       - name: Build and install Kaffeine
         run: |
@@ -85,11 +86,44 @@ jobs:
           export USE_HOST_DRIVERS=1
 
           mkdir -p "$OUTPATH"
+          g++ tests/appimagepalettetest.cpp -o build/appimagepalettetest \
+            $(pkg-config --cflags --libs Qt6Widgets)
           mapfile -d '' vlc_plugins < <(find /usr/lib/x86_64-linux-gnu/vlc/plugins -type f -name '*.so' -print0)
           test "${#vlc_plugins[@]}" -gt 0
-          ./quick-sharun "$PWD/stage/usr/bin/kaffeine" "${vlc_plugins[@]}"
+          export MAIN_BIN=kaffeine
+          ./quick-sharun "$PWD/stage/usr/bin/kaffeine" "$PWD/build/appimagepalettetest" "${vlc_plugins[@]}"
           cp -a "$PWD/stage/usr/share/." "$APPDIR/share/"
           echo 'VLC_PLUGIN_PATH=${SHARUN_DIR}/lib/vlc/plugins' >> "$APPDIR/.env"
+          cp tools/appimage-plasma-theme.hook "$APPDIR/bin/20-plasma-theme.hook"
+
+          test_config="$PWD/build/theme-test"
+          mkdir -p "$test_config"
+          printf '[Colors:Window]\nBackgroundNormal=23,45,67\n' > "$test_config/kdeglobals"
+          env -u QT_QPA_PLATFORMTHEME XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true \
+            KDE_SESSION_VERSION=6 XDG_CONFIG_HOME="$test_config" QT_QPA_PLATFORM=xcb \
+            xvfb-run -a "$APPDIR/AppRun" appimagepalettetest '#172d43'
+
+          runtime_dir="$PWD/build/wayland-runtime"
+          mkdir -m 700 "$runtime_dir"
+          XDG_RUNTIME_DIR="$runtime_dir" weston --backend=headless-backend.so \
+            --renderer=pixman --socket=wayland-test --idle-time=0 \
+            --log="$PWD/build/weston.log" &
+          weston_pid=$!
+          trap 'kill "$weston_pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            [ -S "$runtime_dir/wayland-test" ] && break
+            sleep 1
+          done
+          test -S "$runtime_dir/wayland-test" || { cat build/weston.log; exit 1; }
+          env -u QT_QPA_PLATFORMTHEME XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true \
+            KDE_SESSION_VERSION=6 XDG_CONFIG_HOME="$test_config" XDG_RUNTIME_DIR="$runtime_dir" \
+            WAYLAND_DISPLAY=wayland-test QT_QPA_PLATFORM=wayland \
+            "$APPDIR/AppRun" appimagepalettetest '#172d43'
+          kill "$weston_pid"
+          wait "$weston_pid" || true
+          trap - EXIT
+
+          rm "$APPDIR/bin/appimagepalettetest" "$APPDIR/shared/bin/appimagepalettetest"
           ./quick-sharun --make-appimage
           test -s "$OUTPATH/$OUTNAME"
 

@@ -20,7 +20,10 @@ The easiest way to make changes and test Tokodon during development is to [build
 Pushing a `v*` version tag builds a sharun-based AnyLinux AppImage and uploads it
 as a workflow artifact named `Kaffeine-<version>-x86_64`. The AppImage filename
 also includes the version and architecture. You can also run the workflow
-manually by supplying the version to use.
+manually by supplying the version to use. On KDE Plasma the AppImage follows
+the desktop's Qt color scheme, including dark themes. With a portable home, it
+initializes missing portable KDE settings from the desktop without overwriting
+existing settings; subsequent changes are not synced.
 
 ## How to produce a Debian/Ubuntu package
 
