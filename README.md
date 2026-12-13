@@ -15,6 +15,13 @@ Kaffeine is a media player with support for digital television (DVB-C/S/S2/T, AT
 
 The easiest way to make changes and test Tokodon during development is to [build it with kdesrc-build](https://community.kde.org/Get_Involved/development/Build_software_with_kdesrc-build).
 
+## AnyLinux AppImage
+
+Pushing a `v*` version tag builds a sharun-based AnyLinux AppImage and uploads it
+as a workflow artifact named `Kaffeine-<version>-x86_64`. The AppImage filename
+also includes the version and architecture. You can also run the workflow
+manually by supplying the version to use.
+
 ## How to produce a Debian/Ubuntu package
 
 If you want to create a Debian or Ubuntu package from Kaffeine's sources,

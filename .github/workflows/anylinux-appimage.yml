@@ -1,0 +1,94 @@
+name: AnyLinux AppImage
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to include in the AppImage filename
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container:
+      image: ubuntu:26.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set package version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            version="$INPUT_VERSION"
+          else
+            version="${GITHUB_REF_NAME#v}"
+          fi
+
+          if [[ ! "$version" =~ ^[0-9]+([.][0-9]+)*([+-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "Invalid package version: $version" >&2
+            exit 1
+          fi
+
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y \
+            build-essential cmake extra-cmake-modules gettext \
+            libvlc-dev pkg-config libdvbv5-dev \
+            qt6-base-dev qt6-base-dev-tools qt6-declarative-dev qt6-tools-dev-tools \
+            libkf6i18n-dev libkf6widgetsaddons-dev libkf6xmlgui-dev \
+            libkf6coreaddons-dev libkf6windowsystem-dev libkf6kio-dev \
+            libkf6solid-dev libkf6dbusaddons-dev \
+            libvulkan-dev libfreetype-dev libfontconfig1-dev curl
+
+      - name: Build and install Kaffeine
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DBUILD_TESTING=OFF
+          cmake --build build --parallel
+          DESTDIR="$PWD/stage" cmake --install build
+
+      - name: Bundle and create AppImage
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+
+          sharun_url="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
+          curl --fail --location --retry 3 "$sharun_url" --output quick-sharun
+          chmod +x quick-sharun
+
+          export APPDIR="$PWD/AppDir"
+          export DESKTOP="$PWD/stage/usr/share/applications/org.kde.kaffeine.desktop"
+          export ICON
+          ICON="$(find "$PWD/stage/usr/share/icons" -type f -name kaffeine.svg -print -quit)"
+          test -n "$ICON"
+          export OUTPATH="$PWD/dist"
+          export OUTNAME="Kaffeine-${VERSION}-$(uname -m).AppImage"
+
+          mkdir -p "$OUTPATH"
+          ./quick-sharun "$PWD/stage/usr/bin/kaffeine"
+          mkdir -p "$APPDIR/usr/share"
+          cp -a "$PWD/stage/usr/share/." "$APPDIR/usr/share/"
+          ./quick-sharun --make-appimage
+          test -s "$OUTPATH/$OUTNAME"
+
+      - name: Upload AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kaffeine-${{ steps.version.outputs.value }}-x86_64
+          path: dist/*.AppImage
+          if-no-files-found: error
