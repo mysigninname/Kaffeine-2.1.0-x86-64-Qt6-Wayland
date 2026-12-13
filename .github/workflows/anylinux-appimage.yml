@@ -82,6 +82,7 @@ jobs:
           test -n "$ICON"
           export OUTPATH="$PWD/dist"
           export OUTNAME="Kaffeine-${VERSION}-$(uname -m).AppImage"
+          export USE_HOST_DRIVERS=1
 
           mkdir -p "$OUTPATH"
           mapfile -d '' vlc_plugins < <(find /usr/lib/x86_64-linux-gnu/vlc/plugins -type f -name '*.so' -print0)
