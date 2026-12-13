@@ -14,6 +14,9 @@ int main(int argc, char **argv)
     const QColor actual = app.palette().color(QPalette::Window);
     const QColor expected(app.arguments().at(1));
     if (!expected.isValid() || actual != expected) {
+        qCritical() << "Platform:" << QGuiApplication::platformName()
+                    << "theme:" << qgetenv("QT_QPA_PLATFORMTHEME")
+                    << "config:" << qgetenv("XDG_CONFIG_HOME");
         qCritical() << "Window color:" << actual << "expected:" << expected;
         return 1;
     }
