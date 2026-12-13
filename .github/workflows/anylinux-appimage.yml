@@ -98,9 +98,9 @@ jobs:
 
           test_config="$PWD/build/theme-test"
           mkdir -p "$test_config"
-          printf '[Colors:Window]\nBackgroundNormal=23,45,67\n' > "$test_config/kdeglobals"
+          printf '[Colors:View]\nBackgroundNormal=23,45,67\n[Colors:Window]\nBackgroundNormal=23,45,67\n' > "$test_config/kdeglobals"
           env -u QT_QPA_PLATFORMTHEME XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true \
-            KDE_SESSION_VERSION=6 XDG_CONFIG_HOME="$test_config" QT_QPA_PLATFORM=xcb QT_DEBUG_PLUGINS=1 \
+            KDE_SESSION_VERSION=6 XDG_CONFIG_HOME="$test_config" QT_QPA_PLATFORM=xcb \
             xvfb-run -a "$APPDIR/AppRun" appimagepalettetest '#172d43'
 
           runtime_dir="$PWD/build/wayland-runtime"
